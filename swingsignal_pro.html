@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwingSignal Pro — RSI + MACD + Macro + Whales</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #070910;
+  --bg2: #0d1117;
+  --card: #0f1520;
+  --card2: #131a27;
+  --border: #1a2235;
+  --border2: #243050;
+  --long: #00e676;
+  --short: #ff3d57;
+  --neutral: #546e7a;
+  --gold: #ffd54f;
+  --text: #c8d8f0;
+  --dim: #3a4a68;
+  --dim2: #5a6e90;
+  --blue: #3d8bff;
+  --purple: #b07eff;
+  --cyan: #00d4ff;
+  --orange: #ff9800;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;min-height:100vh;overflow-x:hidden;}
+
+/* animated bg */
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:48px 48px;opacity:.18;pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 10%,rgba(61,139,255,.06),transparent),radial-gradient(ellipse 60% 40% at 80% 90%,rgba(176,126,255,.05),transparent);pointer-events:none;z-index:0;}
+
+.app{position:relative;z-index:1;max-width:1600px;margin:0 auto;padding:24px 20px 60px;}
+
+/* NAV TABS */
+.nav{display:flex;gap:0;margin-bottom:28px;border-bottom:1px solid var(--border2);overflow-x:auto;}
+.tab{padding:12px 24px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;color:var(--dim2);border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.5rem;letter-spacing:-.02em;}
+.logo span{color:var(--blue);}
+.logo sup{font-size:.6rem;background:var(--purple);color:#fff;padding:2px 6px;border-radius:4px;vertical-align:super;margin-left:4px;font-family:'JetBrains Mono';font-weight:400;}
+.hbadge{font-size:.62rem;padding:3px 10px;border-radius:20px;letter-spacing:.1em;text-transform:uppercase;}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--long);box-shadow:0 0 8px var(--long);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* MACRO SCORE BAR */
+.macro-bar{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--gold);border-radius:10px;padding:18px 20px;margin-bottom:20px;}
+.macro-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;}
+.macro-score-val{font-family:'Syne',sans-serif;font-size:2.2rem;font-weight:800;transition:color .4s;}
+.macro-score-label{font-size:.62rem;color:var(--dim2);letter-spacing:.1em;text-transform:uppercase;}
+.macro-events{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
+.macro-event{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;align-items:center;gap:12px;}
+.event-icon{font-size:1.1rem;width:28px;text-align:center;}
+.event-info{flex:1;}
+.event-name{font-size:.7rem;color:var(--text);margin-bottom:2px;}
+.event-val{font-size:.62rem;color:var(--dim2);}
+.event-impact{font-size:.6rem;padding:2px 8px;border-radius:4px;white-space:nowrap;}
+.impact-bull{background:rgba(0,230,118,.12);color:var(--long);border:1px solid rgba(0,230,118,.2);}
+.impact-bear{background:rgba(255,61,87,.12);color:var(--short);border:1px solid rgba(255,61,87,.2);}
+.impact-neutral{background:rgba(84,110,122,.15);color:var(--neutral);border:1px solid rgba(84,110,122,.2);}
+.score-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:10px;}
+.score-fill{height:100%;border-radius:3px;transition:width .8s ease;}
+
+/* TICKER ROW */
+.ticker-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:center;}
+.chip{padding:7px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--card);color:var(--dim2);font-family:'JetBrains Mono',monospace;font-size:.73rem;cursor:pointer;transition:all .2s;letter-spacing:.05em;}
+.chip:hover{border-color:var(--blue);color:var(--text);}
+.chip.active{border-color:var(--blue);background:rgba(61,139,255,.1);color:var(--blue);}
+.input-t{background:var(--card);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.73rem;padding:7px 13px;border-radius:6px;width:110px;text-transform:uppercase;outline:none;transition:border-color .2s;}
+.input-t:focus{border-color:var(--blue);}
+.btn{padding:7px 14px;border-radius:6px;border:none;font-family:'JetBrains Mono',monospace;font-size:.72rem;cursor:pointer;transition:all .2s;letter-spacing:.04em;}
+.btn-p{background:var(--blue);color:#fff;}
+.btn-p:hover{background:#5aa0ff;transform:translateY(-1px);}
+.btn-r{background:var(--card);border:1px solid var(--border2);color:var(--dim2);}
+.btn-r:hover{border-color:var(--gold);color:var(--gold);}
+
+/* MINI CARDS */
+.mini-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:20px;}
+.mini-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;transition:all .2s;}
+.mini-card:hover{border-color:var(--blue);transform:translateY(-2px);}
+.mini-card.selected{border-color:var(--blue);background:rgba(61,139,255,.06);}
+.mini-ticker{font-family:'Syne',sans-serif;font-weight:700;font-size:.88rem;margin-bottom:2px;}
+.mini-price{font-size:.7rem;color:var(--dim2);margin-bottom:6px;}
+.mini-sigs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.mini-sig{font-size:.6rem;font-weight:600;letter-spacing:.06em;padding:2px 8px;border-radius:20px;display:inline-block;}
+.sig-long{background:rgba(0,230,118,.15);color:var(--long);}
+.sig-short{background:rgba(255,61,87,.15);color:var(--short);}
+.sig-neutral{background:rgba(84,110,122,.15);color:var(--neutral);}
+.macro-dot{width:6px;height:6px;border-radius:50%;}
+
+/* MAIN GRID */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:18px;margin-bottom:20px;}
+@media(max-width:960px){.main-grid{grid-template-columns:1fr;}}
+
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.card-hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;gap:10px;flex-wrap:wrap;}
+.card-title{font-family:'Syne',sans-serif;font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);}
+.price-big{font-family:'Syne',sans-serif;font-size:1.7rem;font-weight:800;}
+.pchange{font-size:.73rem;margin-left:6px;}
+.pchange.up{color:var(--long);}
+.pchange.down{color:var(--short);}
+.tf-btns{display:flex;gap:6px;}
+.tf-btn{padding:3px 8px;border-radius:4px;border:1px solid var(--border);font-size:.62rem;color:var(--dim2);cursor:pointer;font-family:'JetBrains Mono';transition:all .2s;}
+.tf-btn.active{border-color:var(--blue);color:var(--blue);}
+
+/* SIGNAL PANEL */
+.signal-panel{display:flex;flex-direction:column;gap:12px;}
+.signal-main{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px 18px;text-align:center;}
+.sig-label{font-size:.6rem;color:var(--dim2);letter-spacing:.15em;text-transform:uppercase;margin-bottom:10px;}
+.sig-raw{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;color:var(--dim2);margin-bottom:4px;}
+.sig-final{font-family:'Syne',sans-serif;font-size:2.6rem;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;transition:color .4s;}
+.sig-final.LONG{color:var(--long);text-shadow:0 0 30px rgba(0,230,118,.4);}
+.sig-final.SHORT{color:var(--short);text-shadow:0 0 30px rgba(255,61,87,.4);}
+.sig-final.NEUTRE{color:var(--neutral);}
+.sig-sub{font-size:.65rem;color:var(--dim2);line-height:1.6;margin-bottom:10px;}
+.sig-bar{height:4px;border-radius:2px;background:var(--border);overflow:hidden;margin-bottom:6px;}
+.sig-bar-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+.sig-note{font-size:.6rem;color:var(--dim);font-style:italic;}
+
+.ind-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.ind-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);}
+.ind-row:last-child{border-bottom:none;}
+.ind-name{color:var(--dim2);font-size:.68rem;}
+.ind-val{font-size:.72rem;font-weight:500;}
+.ind-tag{font-size:.58rem;padding:2px 7px;border-radius:4px;}
+.bull{background:rgba(0,230,118,.12);color:var(--long);}
+.bear{background:rgba(255,61,87,.12);color:var(--short);}
+.neut{background:rgba(84,110,122,.15);color:var(--neutral);}
+
+/* PAGES */
+.page{display:none;}
+.page.active{display:block;}
+
+/* WHALE TABLE */
+.whale-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-bottom:20px;}
+.whale-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;transition:border-color .2s;}
+.whale-card:hover{border-color:var(--border2);}
+.whale-hd{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.whale-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;font-family:'Syne',sans-serif;flex-shrink:0;}
+.whale-name{font-family:'Syne',sans-serif;font-size:.88rem;font-weight:700;margin-bottom:2px;}
+.whale-type{font-size:.6rem;color:var(--dim2);letter-spacing:.1em;text-transform:uppercase;}
+.whale-moves{display:flex;flex-direction:column;gap:6px;}
+.whale-move{display:flex;justify-content:space-between;align-items:center;background:var(--card2);border-radius:6px;padding:8px 12px;font-size:.68rem;}
+.wm-ticker{font-weight:600;width:60px;}
+.wm-action{padding:2px 8px;border-radius:4px;font-size:.6rem;font-weight:600;}
+.buy{background:rgba(0,230,118,.15);color:var(--long);}
+.sell{background:rgba(255,61,87,.15);color:var(--short);}
+.wm-size{color:var(--dim2);}
+.wm-date{color:var(--dim);font-size:.6rem;}
+.whale-add{background:var(--card2);border:1px dashed var(--border2);border-radius:12px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:all .2s;min-height:180px;}
+.whale-add:hover{border-color:var(--blue);}
+.whale-add-icon{font-size:1.8rem;color:var(--dim);}
+.whale-add-text{font-size:.7rem;color:var(--dim2);text-align:center;}
+.whale-form{display:flex;flex-direction:column;gap:8px;width:100%;}
+.whale-form input,.whale-form select{background:var(--bg);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono';font-size:.7rem;padding:8px 12px;border-radius:6px;outline:none;}
+.whale-form input:focus,.whale-form select:focus{border-color:var(--blue);}
+
+/* MACRO PAGE */
+.macro-full{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+.macro-section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;}
+.macro-sec-title{font-family:'Syne',sans-serif;font-size:.82rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.macro-item{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:.7rem;}
+.macro-item:last-child{border-bottom:none;}
+.macro-item-name{color:var(--dim2);flex:1;}
+.macro-item-right{text-align:right;}
+.macro-item-val{font-weight:500;margin-bottom:3px;}
+.macro-item-date{font-size:.6rem;color:var(--dim);}
+
+/* CALENDAR */
+.cal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;}
+.cal-event{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:8px;padding:12px 14px;transition:transform .15s;}
+.cal-event:hover{transform:translateX(2px);}
+.cal-event.high{border-left-color:var(--short);}
+.cal-event.medium{border-left-color:var(--gold);}
+.cal-event.low{border-left-color:var(--neutral);}
+.cal-date{font-size:.62rem;color:var(--dim2);margin-bottom:4px;}
+.cal-name{font-size:.75rem;font-weight:500;margin-bottom:4px;}
+.cal-prev{font-size:.65rem;color:var(--dim2);}
+.cal-impact{font-size:.6rem;padding:2px 7px;border-radius:4px;display:inline-block;margin-top:4px;}
+
+/* HISTORY */
+.hist-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px;}
+table{width:100%;border-collapse:collapse;font-size:.7rem;}
+thead th{text-align:left;padding:8px 12px;color:var(--dim);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border);}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s;}
+tbody tr:hover{background:rgba(255,255,255,.015);}
+tbody td{padding:9px 12px;color:var(--dim2);}
+.tc{color:var(--text);font-weight:500;}
+.lc{color:var(--long);}
+.sc{color:var(--short);}
+.nc{color:var(--neutral);}
+
+.disclaimer{font-size:.58rem;color:var(--dim);text-align:center;padding:16px;border-top:1px solid var(--border);line-height:1.9;margin-top:20px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div>
+    <div class="logo">Swing<span>Signal</span><sup>PRO</sup></div>
+    <div style="font-size:.62rem;color:var(--dim2);margin-top:3px;">RSI · MACD · Score Macro · Whales</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="pulse"></div>
+    <span class="hbadge" style="background:rgba(61,139,255,.1);border:1px solid rgba(61,139,255,.25);color:var(--blue);">Données simulées</span>
+    <button class="btn btn-r" onclick="refresh()">⟳ Actualiser</button>
+  </div>
+</header>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="tab active" onclick="showPage('dashboard',this)">📊 Dashboard</div>
+  <div class="tab" onclick="showPage('whales',this)">🐋 Whales & Fonds</div>
+  <div class="tab" onclick="showPage('macro',this)">🌍 Macro & Calendrier</div>
+  <div class="tab" onclick="showPage('history',this)">📋 Historique</div>
+</div>
+
+<!-- ======= PAGE : DASHBOARD ======= -->
+<div class="page active" id="page-dashboard">
+
+  <!-- MACRO SCORE -->
+  <div class="macro-bar">
+    <div class="macro-top">
+      <div>
+        <div class="macro-score-label">Score Macro Global</div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:4px;">
+          <div class="macro-score-val" id="macroScoreVal">+42</div>
+          <div>
+            <div style="font-size:.7rem;" id="macroScoreLabel">Contexte modérément haussier</div>
+            <div style="font-size:.6rem;color:var(--dim2);margin-top:2px;">Pondère le signal technique · Échelle : -100 à +100</div>
+          </div>
+        </div>
+        <div class="score-track" style="width:260px;margin-top:8px;">
+          <div class="score-fill" id="macroFill" style="width:71%;background:var(--long);"></div>
+        </div>
+      </div>
+      <button class="btn btn-r" style="font-size:.65rem;" onclick="showPage('macro',document.querySelectorAll('.tab')[2])">Voir détails macro →</button>
+    </div>
+    <div class="macro-events" id="macroEvents"></div>
+  </div>
+
+  <!-- TICKER -->
+  <div class="ticker-row">
+    <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap;flex:1;"></div>
+    <input class="input-t" id="newT" placeholder="TICKER" maxlength="6" onkeydown="if(event.key==='Enter')addTicker()">
+    <button class="btn btn-p" onclick="addTicker()">+ Ajouter</button>
+  </div>
+
+  <!-- MINI CARDS -->
+  <div class="mini-row" id="miniRow"></div>
+
+  <!-- MAIN -->
+  <div class="main-grid">
+    <div class="chart-card">
+      <div class="card-hd">
+        <div>
+          <div class="card-title" id="chartTitle">Prix & Signaux</div>
+          <div style="margin-top:4px;">
+            <span class="price-big" id="mainPrice">—</span>
+            <span class="pchange" id="mainChange"></span>
+          </div>
+        </div>
+        <div class="tf-btns">
+          <div class="tf-btn" id="tf1M" onclick="setTF('1M')">1M</div>
+          <div class="tf-btn active" id="tf3M" onclick="setTF('3M')">3M</div>
+          <div class="tf-btn" id="tf6M" onclick="setTF('6M')">6M</div>
+        </div>
+      </div>
+      <canvas id="priceChart" height="190"></canvas>
+      <div style="margin-top:14px;">
+        <div class="card-title" style="margin-bottom:8px;">RSI (14) — Zone survente &lt;35 · Surachat &gt;65</div>
+        <canvas id="rsiChart" height="75"></canvas>
+      </div>
+      <div style="margin-top:14px;">
+        <div class="card-title" style="margin-bottom:8px;">MACD (12,26,9)</div>
+        <canvas id="macdChart" height="75"></canvas>
+      </div>
+    </div>
+
+    <div class="signal-panel">
+      <!-- SIGNAL FINAL -->
+      <div class="signal-main">
+        <div class="sig-label">Signal technique brut</div>
+        <div class="sig-raw" id="rawSig">—</div>
+        <div class="sig-label" style="margin-top:8px;">Signal final pondéré macro</div>
+        <div class="sig-final" id="finalSig">—</div>
+        <div class="sig-sub" id="sigSub">Sélectionnez un actif</div>
+        <div class="sig-bar"><div class="sig-bar-fill" id="sigFill" style="width:0%"></div></div>
+        <div class="sig-note" id="sigNote"></div>
+      </div>
+
+      <!-- INDICATEURS -->
+      <div class="ind-card">
+        <div class="card-title" style="margin-bottom:10px;">Indicateurs techniques</div>
+        <div class="ind-row"><span class="ind-name">RSI (14)</span><span class="ind-val" id="rsiV">—</span><span class="ind-tag" id="rsiT">—</span></div>
+        <div class="ind-row"><span class="ind-name">MACD</span><span class="ind-val" id="macdV">—</span><span class="ind-tag" id="macdT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Signal MACD</span><span class="ind-val" id="macdSV">—</span><span class="ind-tag" id="crossT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Histogramme</span><span class="ind-val" id="histV">—</span><span class="ind-tag" id="histT">—</span></div>
+      </div>
+
+      <!-- MACRO IMPACT -->
+      <div class="ind-card">
+        <div class="card-title" style="margin-bottom:10px;">Impact macro sur signal</div>
+        <div class="ind-row"><span class="ind-name">Score macro</span><span class="ind-val" id="macroV">—</span><span class="ind-tag" id="macroT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Fed / Taux</span><span class="ind-val" id="fedV">—</span><span class="ind-tag" id="fedT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Inflation CPI</span><span class="ind-val" id="cpiV">—</span><span class="ind-tag" id="cpiT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Whales alignées</span><span class="ind-val" id="whaleV">—</span><span class="ind-tag" id="whaleT">—</span></div>
+        <div class="ind-row"><span class="ind-name">Pondération finale</span><span class="ind-val" id="pondV">—</span></div>
+      </div>
+
+      <!-- CONTEXTE -->
+      <div class="ind-card">
+        <div class="card-title" style="margin-bottom:10px;">Contexte</div>
+        <div class="ind-row"><span class="ind-name">Horizon</span><span class="ind-val" style="color:var(--gold)">3–10 jours</span></div>
+        <div class="ind-row"><span class="ind-name">Marché</span><span class="ind-val" id="mktV">—</span></div>
+        <div class="ind-row"><span class="ind-name">Dernière MAJ</span><span class="ind-val" id="updV">—</span></div>
+        <div class="ind-row"><span class="ind-name">Prochaine éch.</span><span class="ind-val" id="nextV">—</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======= PAGE : WHALES ======= -->
+<div class="page" id="page-whales">
+  <div style="margin-bottom:20px;">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:6px;">🐋 Suivi Whales & Grands Fonds</div>
+    <div style="font-size:.68rem;color:var(--dim2);">Mouvements récents des fonds institutionnels, wallets crypto publics et traders connus · Impacte le score macro</div>
+  </div>
+
+  <div class="whale-grid" id="whaleGrid"></div>
+
+  <!-- ADD WHALE FORM -->
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:8px;">
+    <div class="card-title" style="margin-bottom:14px;">+ Ajouter un trader / fonds à surveiller</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+      <div>
+        <div style="font-size:.62rem;color:var(--dim2);margin-bottom:6px;">Nom</div>
+        <input class="input-t" id="wName" placeholder="ex: Michael Burry" style="width:100%">
+      </div>
+      <div>
+        <div style="font-size:.62rem;color:var(--dim2);margin-bottom:6px;">Type</div>
+        <select id="wType" style="background:var(--card2);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono';font-size:.7rem;padding:7px 12px;border-radius:6px;width:100%;outline:none;">
+          <option>Fonds US</option>
+          <option>Wallet Crypto</option>
+          <option>Trader Retail</option>
+        </select>
+      </div>
+      <div>
+        <div style="font-size:.62rem;color:var(--dim2);margin-bottom:6px;">Identifiant / Adresse</div>
+        <input class="input-t" id="wAddr" placeholder="ex: 0x123... ou @handle" style="width:100%">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="btn btn-p" style="width:100%" onclick="addWhale()">Ajouter</button>
+      </div>
+    </div>
+    <div style="font-size:.6rem;color:var(--dim);margin-top:10px;">ℹ️ En mode simulation, des mouvements fictifs seront générés. En production, connecter à SEC EDGAR (13F), Etherscan ou Twitter API.</div>
+  </div>
+</div>
+
+<!-- ======= PAGE : MACRO ======= -->
+<div class="page" id="page-macro">
+  <div style="margin-bottom:20px;">
+    <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:6px;">🌍 Macro & Calendrier Économique</div>
+    <div style="font-size:.68rem;color:var(--dim2);">Événements macro · Résultats d'entreprises · Décisions Fed · Inflation</div>
+  </div>
+
+  <div class="macro-full" id="macroFull"></div>
+
+  <div style="margin-top:20px;">
+    <div style="font-family:'Syne',sans-serif;font-size:.9rem;font-weight:700;margin-bottom:14px;">📅 Calendrier — Prochains événements</div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+</div>
+
+<!-- ======= PAGE : HISTORIQUE ======= -->
+<div class="page" id="page-history">
+  <div class="hist-card">
+    <div class="card-hd" style="margin-bottom:14px;">
+      <div class="card-title">Historique des signaux pondérés — 30 derniers jours</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Actif</th><th>Prix</th><th>RSI</th>
+            <th>Signal brut</th><th>Score macro</th><th>Signal final</th><th>Résultat</th>
+          </tr>
+        </thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="disclaimer">
+  ⚠️ SwingSignal PRO fonctionne en mode simulation avec données synthétiques. Ceci ne constitue pas un conseil en investissement.<br>
+  Les sources Whale (SEC 13F, Etherscan, Twitter) et les données macro nécessitent une connexion API en production.<br>
+  Tout investissement en bourse ou crypto comporte un risque de perte en capital.
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ========== STATE ==========
+let activeTicker = 'AAPL';
+let timeframe = '3M';
+let charts = {};
+
+const TICKERS = [
+  {symbol:'AAPL', name:'Apple', base:185, market:'US', sector:'Tech'},
+  {symbol:'NVDA', name:'Nvidia', base:820, market:'US', sector:'Tech'},
+  {symbol:'BTC',  name:'Bitcoin', base:67000, market:'Crypto', sector:'Crypto'},
+  {symbol:'LVMH', name:'LVMH', base:780, market:'FR', sector:'Luxe'},
+  {symbol:'ETH',  name:'Ethereum', base:3400, market:'Crypto', sector:'Crypto'},
+];
+
+// ========== MACRO DATA ==========
+const MACRO = {
+  fed: { name:'Décision Fed', val:'5.25–5.50%', prev:'Statu quo', next:'19 mars 2026', impact:0, score:10 },
+  cpi: { name:'CPI (Inflation)', val:'3.1%', prev:'3.4%', next:'12 mars 2026', impact:1, score:25 },
+  pce: { name:'PCE', val:'2.8%', prev:'3.0%', next:'28 mars 2026', impact:1, score:15 },
+  earnings: {
+    AAPL: { name:'Apple Résultats', val:'BPA $2.18', prev:'$1.96', next:'01 mai 2026', impact:1, score:20 },
+    NVDA: { name:'Nvidia Résultats', val:'BPA $5.16', prev:'$4.02', next:'26 fév 2026', impact:1, score:30 },
+    LVMH: { name:'LVMH Résultats', val:'Rev +8%', prev:'+4%', next:'15 avr 2026', impact:1, score:15 },
+  }
+};
+
+function getMacroScore(symbol) {
+  let score = 0;
+  score += MACRO.fed.score;
+  score += MACRO.cpi.score;
+  score += MACRO.pce.score;
+  if (MACRO.earnings[symbol]) score += MACRO.earnings[symbol].score;
+  // Whale alignment (simulated)
+  const whaleScore = getWhaleAlignment(symbol);
+  score += whaleScore;
+  return Math.min(100, Math.max(-100, score));
+}
+
+function getWhaleAlignment(symbol) {
+  const map = {AAPL:15, NVDA:20, BTC:10, LVMH:-5, ETH:8};
+  return map[symbol] || 5;
+}
+
+function getMacroLabel(score) {
+  if (score >= 60) return {label:'Contexte très haussier', color:'var(--long)'};
+  if (score >= 25) return {label:'Contexte modérément haussier', color:'#8bc34a'};
+  if (score >= -25) return {label:'Contexte neutre', color:'var(--neutral)'};
+  if (score >= -60) return {label:'Contexte modérément baissier', color:'var(--orange)'};
+  return {label:'Contexte très baissier', color:'var(--short)'};
+}
+
+// ========== SIGNAL LOGIC ==========
+function getSignalRaw(rsi, macd, sig) {
+  if (!rsi || !macd || !sig) return 'NEUTRE';
+  const rsiS = rsi < 35 ? 'LONG' : rsi > 65 ? 'SHORT' : 'NEUTRE';
+  const macdS = macd > sig ? 'LONG' : 'SHORT';
+  if (rsiS==='LONG' && macdS==='LONG') return 'LONG';
+  if (rsiS==='SHORT' && macdS==='SHORT') return 'SHORT';
+  return 'NEUTRE';
+}
+
+function getSignalFinal(raw, macroScore) {
+  // Macro pondère : score > 30 booste LONG, < -30 booste SHORT
+  if (raw === 'LONG') {
+    if (macroScore < -40) return 'NEUTRE'; // contexte trop défavorable
+    return 'LONG';
+  }
+  if (raw === 'SHORT') {
+    if (macroScore > 40) return 'NEUTRE'; // contexte trop favorable pour shorter
+    return 'SHORT';
+  }
+  // Si NEUTRE technique mais macro très fort → signal faible
+  if (macroScore > 60) return '~LONG'; // signal faible
+  if (macroScore < -60) return '~SHORT';
+  return 'NEUTRE';
+}
+
+// ========== MATH ==========
+function seededRand(seed){let s=seed;return()=>{s=(s*1664525+1013904223)&0xFFFFFFFF;return(s>>>0)/0xFFFFFFFF;};}
+
+function genPrices(base, days, sym) {
+  const r = seededRand(sym.charCodeAt(0)*31+days);
+  const p=[base];
+  for(let i=1;i<days;i++){const d=(r()-.48)*.022;p.push(Math.max(p[i-1]*(1+d+(r()-.5)*.015),base*.5));}
+  return p;
+}
+
+function ema(d,n){const k=2/(n+1);const e=[d[0]];for(let i=1;i<d.length;i++)e.push(d[i]*k+e[i-1]*(1-k));return e;}
+
+function rsi(prices,n=14){
+  const r=Array(n).fill(null);let g=0,l=0;
+  for(let i=1;i<=n;i++){const d=prices[i]-prices[i-1];if(d>0)g+=d;else l-=d;}
+  let ag=g/n,al=l/n;r.push(al===0?100:100-100/(1+ag/al));
+  for(let i=n+1;i<prices.length;i++){const d=prices[i]-prices[i-1];ag=(ag*(n-1)+Math.max(d,0))/n;al=(al*(n-1)+Math.max(-d,0))/n;r.push(al===0?100:100-100/(1+ag/al));}
+  return r;
+}
+
+function macd(prices){
+  const ef=ema(prices,12),es=ema(prices,26);
+  const ml=prices.map((_,i)=>ef[i]-es[i]);
+  const sl=ema(ml.slice(25),9);
+  const fsl=[...Array(25).fill(null),...sl];
+  const hist=ml.map((v,i)=>fsl[i]!==null?v-fsl[i]:null);
+  return{ml,sl:fsl,hist};
+}
+
+function getDays(){return timeframe==='1M'?30:timeframe==='3M'?90:180;}
+
+function buildData(sym){
+  const t=TICKERS.find(x=>x.symbol===sym)||{symbol:sym,name:sym,base:100,market:'Custom',sector:'?'};
+  const days=getDays();
+  const prices=genPrices(t.base,days,sym);
+  const r=rsi(prices);
+  const{ml,sl,hist}=macd(prices);
+  const labels=Array.from({length:days},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(days-i-1));return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});});
+  return{prices,rsi:r,macdLine:ml,sigLine:sl,hist,labels,ticker:t};
+}
+
+// ========== CHARTS ==========
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function renderPriceChart(data){
+  destroyChart('price');
+  const{prices,labels,rsi:r,macdLine:ml,sigLine:sl}=data;
+  const lp=labels.map((_,i)=>{if(!r[i]||!sl[i])return null;return getSignalFinal(getSignalRaw(r[i],ml[i],sl[i]),getMacroScore(activeTicker))==='LONG'?prices[i]:null;});
+  const sp=labels.map((_,i)=>{if(!r[i]||!sl[i])return null;return getSignalFinal(getSignalRaw(r[i],ml[i],sl[i]),getMacroScore(activeTicker))==='SHORT'?prices[i]:null;});
+  const ctx=document.getElementById('priceChart').getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,300);
+  g.addColorStop(0,'rgba(61,139,255,.22)');g.addColorStop(1,'rgba(61,139,255,0)');
+  charts.price=new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:'Prix',data:prices,borderColor:'#3d8bff',backgroundColor:g,borderWidth:2,pointRadius:0,tension:.3,fill:true,order:3},
+    {label:'▲ LONG',data:lp,type:'scatter',pointRadius:7,pointStyle:'triangle',backgroundColor:'#00e676',borderColor:'#00e676',order:1},
+    {label:'▼ SHORT',data:sp,type:'scatter',pointRadius:7,pointStyle:'triangle',rotation:180,backgroundColor:'#ff3d57',borderColor:'#ff3d57',order:2},
+  ]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{labels:{color:'#3a4a68',font:{family:'JetBrains Mono',size:9}}}},scales:{x:{grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9},maxTicksLimit:8}},y:{grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9},callback:v=>v.toLocaleString('fr-FR')}}}}});
+}
+
+function renderRSI(data){
+  destroyChart('rsi');
+  const ctx=document.getElementById('rsiChart').getContext('2d');
+  charts.rsi=new Chart(ctx,{type:'line',data:{labels:data.labels,datasets:[
+    {label:'RSI',data:data.rsi,borderColor:'#b07eff',borderWidth:1.5,pointRadius:0,tension:.3,fill:false},
+    {label:'70',data:Array(data.labels.length).fill(65),borderColor:'rgba(255,61,87,.4)',borderWidth:1,borderDash:[4,4],pointRadius:0},
+    {label:'30',data:Array(data.labels.length).fill(35),borderColor:'rgba(0,230,118,.4)',borderWidth:1,borderDash:[4,4],pointRadius:0},
+  ]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9},maxTicksLimit:8}},y:{min:0,max:100,grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9}}}}}});
+}
+
+function renderMACD(data){
+  destroyChart('macd');
+  const ctx=document.getElementById('macdChart').getContext('2d');
+  charts.macd=new Chart(ctx,{type:'bar',data:{labels:data.labels,datasets:[
+    {label:'Hist.',data:data.hist,backgroundColor:data.hist.map(v=>v>0?'rgba(0,230,118,.45)':'rgba(255,61,87,.45)'),type:'bar',order:3},
+    {label:'MACD',data:data.macdLine,borderColor:'#3d8bff',borderWidth:1.5,pointRadius:0,tension:.3,fill:false,type:'line',order:1},
+    {label:'Signal',data:data.sigLine,borderColor:'#ffd54f',borderWidth:1.5,pointRadius:0,tension:.3,fill:false,type:'line',order:2},
+  ]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{labels:{color:'#3a4a68',font:{family:'JetBrains Mono',size:9}}}},scales:{x:{grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9},maxTicksLimit:8}},y:{grid:{color:'#1a2235'},ticks:{color:'#3a4a68',font:{size:9}}}}}});
+}
+
+// ========== UI UPDATE ==========
+function updatePanel(data){
+  const n=data.prices.length-1;
+  const r=data.rsi[n],ml=data.macdLine[n],sl=data.sigLine[n],h=data.hist[n];
+  const raw=getSignalRaw(r,ml,sl);
+  const ms=getMacroScore(activeTicker);
+  const final=getSignalFinal(raw,ms);
+  const ml2=getMacroLabel(ms);
+
+  document.getElementById('rawSig').textContent='Tech: '+raw;
+  document.getElementById('rawSig').style.color=raw==='LONG'?'var(--long)':raw==='SHORT'?'var(--short)':'var(--neutral)';
+
+  const fe=document.getElementById('finalSig');
+  fe.textContent=final;
+  fe.className='sig-final '+(final.includes('LONG')?'LONG':final.includes('SHORT')?'SHORT':'NEUTRE');
+
+  const subMap={
+    'LONG':'Signal technique + macro alignés → Momentum favorable pour entrer LONG',
+    'SHORT':'Signal technique + macro alignés → Signal de vente / position courte',
+    '~LONG':'Signal faible — Biais haussier (macro forte, tech neutre)',
+    '~SHORT':'Signal faible — Biais baissier (macro défavorable, tech neutre)',
+    'NEUTRE':'Signaux non alignés ou annulés par le contexte macro · Attendre'
+  };
+  document.getElementById('sigSub').textContent=subMap[final]||'Attendre';
+
+  const str=final==='NEUTRE'?30:Math.min(92,Math.abs(50-r)*1.8);
+  const sf=document.getElementById('sigFill');
+  sf.style.width=str+'%';
+  sf.style.background=final.includes('LONG')?'var(--long)':final.includes('SHORT')?'var(--short)':'var(--neutral)';
+  document.getElementById('sigNote').textContent=`Force : ${Math.round(str)}% · Macro : ${ms>0?'+':''}${ms}`;
+
+  // Inds
+  document.getElementById('rsiV').textContent=r?r.toFixed(1):'—';
+  document.getElementById('rsiV').style.color=r<35?'var(--long)':r>65?'var(--short)':'var(--text)';
+  const rt=document.getElementById('rsiT');rt.textContent=r<35?'Survente':r>65?'Surachat':'Neutre';rt.className='ind-tag '+(r<35?'bull':r>65?'bear':'neut');
+  document.getElementById('macdV').textContent=ml?ml.toFixed(2):'—';
+  document.getElementById('macdSV').textContent=sl?sl.toFixed(2):'—';
+  const ct=document.getElementById('crossT');ct.textContent=ml>sl?'Haussier↑':'Baissier↓';ct.className='ind-tag '+(ml>sl?'bull':'bear');
+  document.getElementById('histV').textContent=h?h.toFixed(2):'—';
+  const ht2=document.getElementById('histT');ht2.textContent=h>0?'Positif':'Négatif';ht2.className='ind-tag '+(h>0?'bull':'bear');
+
+  // Macro
+  document.getElementById('macroV').textContent=(ms>0?'+':'')+ms;
+  document.getElementById('macroV').style.color=ml2.color;
+  const mt=document.getElementById('macroT');mt.textContent=ml2.label.split(' ').slice(-1)[0];mt.className='ind-tag '+(ms>20?'bull':ms<-20?'bear':'neut');
+  document.getElementById('fedV').textContent=MACRO.fed.val;
+  document.getElementById('fedT').textContent='Stable';document.getElementById('fedT').className='ind-tag neut';
+  document.getElementById('cpiV').textContent=MACRO.cpi.val;
+  document.getElementById('cpiT').textContent='En baisse ↓';document.getElementById('cpiT').className='ind-tag bull';
+  const wa=getWhaleAlignment(activeTicker);
+  document.getElementById('whaleV').textContent=(wa>0?'+':'')+wa+'pts';
+  document.getElementById('whaleT').textContent=wa>0?'Achat net':'Vente nette';document.getElementById('whaleT').className='ind-tag '+(wa>0?'bull':'bear');
+  document.getElementById('pondV').textContent=final+' ('+Math.round(str)+'%)';
+
+  // Context
+  const price=data.prices[n],prev=data.prices[n-1];
+  const chg=((price-prev)/prev*100).toFixed(2);
+  document.getElementById('mainPrice').textContent=price.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+  const ce=document.getElementById('mainChange');ce.textContent=(chg>0?'+':'')+chg+'%';ce.className='pchange '+(chg>0?'up':'down');
+  document.getElementById('chartTitle').textContent=data.ticker.symbol+' — '+data.ticker.name;
+  document.getElementById('mktV').textContent=data.ticker.market+' · '+data.ticker.sector;
+  document.getElementById('updV').textContent=new Date().toLocaleDateString('fr-FR');
+  const ne=MACRO.earnings[activeTicker];
+  document.getElementById('nextV').textContent=ne?ne.next:(MACRO.fed.next);
+}
+
+function updateMacroBar(){
+  const ms=getMacroScore(activeTicker);
+  const ml=getMacroLabel(ms);
+  const sv=document.getElementById('macroScoreVal');sv.textContent=(ms>0?'+':'')+ms;sv.style.color=ml.color;
+  document.getElementById('macroScoreLabel').textContent=ml.label;
+  const f=document.getElementById('macroFill');f.style.width=((ms+100)/2)+'%';f.style.background=ml.color;
+
+  const events=[
+    {icon:'🏦',name:'Fed (taux)',val:MACRO.fed.val,impact:MACRO.fed.score,next:MACRO.fed.next},
+    {icon:'📈',name:'CPI Inflation',val:MACRO.cpi.val,impact:MACRO.cpi.score,next:MACRO.cpi.next},
+    {icon:'📊',name:'PCE',val:MACRO.pce.val,impact:MACRO.pce.score,next:MACRO.pce.next},
+  ];
+  const ear=MACRO.earnings[activeTicker];
+  if(ear)events.push({icon:'💹',name:ear.name,val:ear.val,impact:ear.score,next:ear.next});
+  events.push({icon:'🐋',name:'Whales',val:(getWhaleAlignment(activeTicker)>0?'Achat net':'Vente nette'),impact:getWhaleAlignment(activeTicker),next:'Temps réel'});
+
+  document.getElementById('macroEvents').innerHTML=events.map(e=>`
+    <div class="macro-event">
+      <div class="event-icon">${e.icon}</div>
+      <div class="event-info">
+        <div class="event-name">${e.name} · <span style="color:var(--dim2);font-size:.6rem">${e.val}</span></div>
+        <div class="event-val">Prochain : ${e.next}</div>
+      </div>
+      <div class="event-impact ${e.impact>10?'impact-bull':e.impact<-10?'impact-bear':'impact-neutral'}">${e.impact>0?'+':''}${e.impact}pts</div>
+    </div>`).join('');
+}
+
+function renderMini(){
+  document.getElementById('miniRow').innerHTML=TICKERS.map(t=>{
+    const d=buildData(t.symbol);const n=d.prices.length-1;
+    const r=d.rsi[n],ml=d.macdLine[n],sl=d.sigLine[n];
+    const raw=getSignalRaw(r,ml,sl);
+    const ms=getMacroScore(t.symbol);
+    const fin=getSignalFinal(raw,ms);
+    const price=d.prices[n],prev=d.prices[n-1];
+    const chg=((price-prev)/prev*100).toFixed(2);
+    return`<div class="mini-card${t.symbol===activeTicker?' selected':''}" onclick="selectTicker('${t.symbol}')">
+      <div class="mini-ticker">${t.symbol}</div>
+      <div class="mini-price">${price.toLocaleString('fr-FR',{maximumFractionDigits:0})} € <span style="color:${chg>0?'var(--long)':'var(--short)'}">${chg>0?'+':''}${chg}%</span></div>
+      <div class="mini-sigs">
+        <div class="mini-sig sig-${fin.includes('LONG')?'long':fin.includes('SHORT')?'short':'neutral'}">${fin}</div>
+        <div class="macro-dot" style="background:${getMacroLabel(getMacroScore(t.symbol)).color}"></div>
+      </div>
+    </div>`;}).join('');
+}
+
+function renderChips(){
+  document.getElementById('chips').innerHTML=TICKERS.map(t=>`<div class="chip${t.symbol===activeTicker?' active':''}" onclick="selectTicker('${t.symbol}')">${t.symbol}</div>`).join('');
+}
+
+// ========== WHALES DATA ==========
+const WHALES = [
+  {name:'Berkshire Hathaway',type:'Fonds US',avatar:'BH',color:'#3d8bff',moves:[
+    {ticker:'AAPL',action:'BUY',size:'$1.2B',date:'Q4 2025'},
+    {ticker:'OXY',action:'BUY',size:'$400M',date:'Q4 2025'},
+    {ticker:'TSLA',action:'SELL',size:'$200M',date:'Q3 2025'},
+  ]},
+  {name:'ARK Invest (C. Wood)',type:'Fonds US',avatar:'AK',color:'#b07eff',moves:[
+    {ticker:'NVDA',action:'BUY',size:'$350M',date:'Jan 2026'},
+    {ticker:'TSLA',action:'BUY',size:'$180M',date:'Jan 2026'},
+    {ticker:'COIN',action:'SELL',size:'$90M',date:'Dec 2025'},
+  ]},
+  {name:'Wallet 0x3f...a2b1',type:'Whale Crypto',avatar:'₿',color:'#ffd54f',moves:[
+    {ticker:'ETH',action:'BUY',size:'12 400 ETH',date:'15 jan 2026'},
+    {ticker:'BTC',action:'BUY',size:'340 BTC',date:'12 jan 2026'},
+    {ticker:'ETH',action:'SELL',size:'5 000 ETH',date:'02 jan 2026'},
+  ]},
+  {name:'@tradingwithsam',type:'Trader Retail',avatar:'TS',color:'#00d4ff',moves:[
+    {ticker:'NVDA',action:'BUY',size:'Position x3',date:'20 jan 2026'},
+    {ticker:'LVMH',action:'SELL',size:'Position fermée',date:'18 jan 2026'},
+  ]},
+];
+
+function renderWhales(){
+  document.getElementById('whaleGrid').innerHTML=WHALES.map(w=>`
+    <div class="whale-card">
+      <div class="whale-hd">
+        <div class="whale-avatar" style="background:${w.color}22;color:${w.color};border:1px solid ${w.color}44">${w.avatar}</div>
+        <div>
+          <div class="whale-name">${w.name}</div>
+          <div class="whale-type">${w.type}</div>
+        </div>
+      </div>
+      <div class="whale-moves">
+        ${w.moves.map(m=>`<div class="whale-move">
+          <span class="wm-ticker">${m.ticker}</span>
+          <span class="wm-action ${m.action==='BUY'?'buy':'sell'}">${m.action}</span>
+          <span class="wm-size">${m.size}</span>
+          <span class="wm-date">${m.date}</span>
+        </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function addWhale(){
+  const n=document.getElementById('wName').value.trim();
+  const tp=document.getElementById('wType').value;
+  const addr=document.getElementById('wAddr').value.trim();
+  if(!n)return;
+  const initials=n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
+  const colors=['#3d8bff','#b07eff','#00e676','#ffd54f','#ff9800'];
+  WHALES.push({name:n,type:tp,avatar:initials,color:colors[WHALES.length%colors.length],moves:[
+    {ticker:'—',action:'BUY',size:'Synchronisation...',date:'En attente API'}
+  ]});
+  renderWhales();
+  document.getElementById('wName').value='';
+  document.getElementById('wAddr').value='';
+}
+
+// ========== MACRO PAGE ==========
+function renderMacroPage(){
+  document.getElementById('macroFull').innerHTML=`
+    <div class="macro-section">
+      <div class="macro-sec-title">🏦 Politique monétaire Fed</div>
+      <div class="macro-item"><span class="macro-item-name">Taux directeur</span><div class="macro-item-right"><div class="macro-item-val">${MACRO.fed.val}</div><div class="macro-item-date">Prochaine : ${MACRO.fed.next}</div></div></div>
+      <div class="macro-item"><span class="macro-item-name">Dernier mouvement</span><div class="macro-item-right"><div class="macro-item-val">${MACRO.fed.prev}</div></div></div>
+      <div class="macro-item"><span class="macro-item-name">Impact sur signal</span><div class="macro-item-right"><div class="macro-item-val" style="color:var(--long)">+${MACRO.fed.score} pts</div></div></div>
+    </div>
+    <div class="macro-section">
+      <div class="macro-sec-title">📊 Inflation</div>
+      <div class="macro-item"><span class="macro-item-name">CPI</span><div class="macro-item-right"><div class="macro-item-val">${MACRO.cpi.val}</div><div class="macro-item-date">Prochaine : ${MACRO.cpi.next}</div></div></div>
+      <div class="macro-item"><span class="macro-item-name">CPI précédent</span><div class="macro-item-right"><div class="macro-item-val">${MACRO.cpi.prev}</div></div></div>
+      <div class="macro-item"><span class="macro-item-name">PCE</span><div class="macro-item-right"><div class="macro-item-val">${MACRO.pce.val}</div><div class="macro-item-date">Prochaine : ${MACRO.pce.next}</div></div></div>
+      <div class="macro-item"><span class="macro-item-name">Impact sur signal</span><div class="macro-item-right"><div class="macro-item-val" style="color:var(--long)">+${MACRO.cpi.score+MACRO.pce.score} pts</div></div></div>
+    </div>
+    <div class="macro-section">
+      <div class="macro-sec-title">💹 Résultats entreprises</div>
+      ${Object.entries(MACRO.earnings).map(([sym,e])=>`
+        <div class="macro-item">
+          <span class="macro-item-name">${sym} — ${e.name}</span>
+          <div class="macro-item-right">
+            <div class="macro-item-val">${e.val}</div>
+            <div class="macro-item-date">Prochaine : ${e.next}</div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="macro-section">
+      <div class="macro-sec-title">🐋 Score Whales</div>
+      ${TICKERS.map(t=>`<div class="macro-item"><span class="macro-item-name">${t.symbol}</span><div class="macro-item-right"><div class="macro-item-val" style="color:${getWhaleAlignment(t.symbol)>0?'var(--long)':'var(--short)'}">${getWhaleAlignment(t.symbol)>0?'+':''}${getWhaleAlignment(t.symbol)} pts</div><div class="macro-item-date">${getWhaleAlignment(t.symbol)>0?'Achat net':'Vente nette'}</div></div></div>`).join('')}
+    </div>`;
+
+  // Calendar
+  const events=[
+    {date:'26 Fév 2026',name:'Résultats NVIDIA Q4',prev:'BPA $4.02',impact:'high'},
+    {date:'12 Mar 2026',name:'CPI Février 2026',prev:'3.1%',impact:'high'},
+    {date:'19 Mar 2026',name:'Décision Fed (FOMC)',prev:'5.25-5.50%',impact:'high'},
+    {date:'28 Mar 2026',name:'PCE Février 2026',prev:'2.8%',impact:'medium'},
+    {date:'01 Avr 2026',name:'NFP (emploi US)',prev:'227k',impact:'medium'},
+    {date:'15 Avr 2026',name:'Résultats LVMH Q1',prev:'Rev +8%',impact:'medium'},
+    {date:'01 Mai 2026',name:'Résultats Apple Q2',prev:'BPA $2.18',impact:'high'},
+    {date:'07 Mai 2026',name:'Décision Fed (FOMC)',prev:'—',impact:'high'},
+  ];
+  document.getElementById('calGrid').innerHTML=events.map(e=>`
+    <div class="cal-event ${e.impact}">
+      <div class="cal-date">${e.date}</div>
+      <div class="cal-name">${e.name}</div>
+      <div class="cal-prev">Précédent : ${e.prev}</div>
+      <div class="cal-impact ${e.impact==='high'?'impact-bear':e.impact==='medium'?'impact-neutral':'impact-bull'}">${e.impact==='high'?'⚡ Impact fort':e.impact==='medium'?'Impact modéré':'Impact faible'}</div>
+    </div>`).join('');
+}
+
+// ========== HISTORY ==========
+function renderHistory(){
+  const body=document.getElementById('histBody');body.innerHTML='';
+  const r=seededRand(99);
+  const rows=[];
+  TICKERS.forEach(t=>{
+    for(let i=0;i<4;i++){
+      const d=new Date();d.setDate(d.getDate()-Math.floor(r()*28)-1);
+      const sigs=['LONG','SHORT','NEUTRE'];
+      const raw=sigs[Math.floor(r()*3)];
+      const ms=Math.round((r()-.3)*80);
+      const fin=getSignalFinal(raw,ms);
+      const price=(t.base*(0.9+r()*.2)).toFixed(0);
+      const rsiV=(20+r()*60).toFixed(1);
+      const result=fin==='NEUTRE'?'—':(r()>.45?(fin.includes('LONG')?'+':'-')+(r()*5+.5).toFixed(1)+'%':(fin.includes('LONG')?'-':'+')+( r()*3).toFixed(1)+'%');
+      rows.push({date:d.toLocaleDateString('fr-FR'),sym:t.symbol,price,rsiV,raw,ms,fin,result});
+    }
+  });
+  rows.sort((a,b)=>new Date(b.date.split('/').reverse().join('-'))-new Date(a.date.split('/').reverse().join('-')));
+  rows.slice(0,20).forEach(ro=>{
+    const tr=document.createElement('tr');
+    const rc=ro.fin.includes('LONG')?'lc':ro.fin.includes('SHORT')?'sc':'nc';
+    const resC=ro.result.startsWith('+')?'color:var(--long)':ro.result.startsWith('-')?'color:var(--short)':'color:var(--dim)';
+    tr.innerHTML=`<td>${ro.date}</td><td class="tc">${ro.sym}</td><td>${parseInt(ro.price).toLocaleString('fr-FR')}</td><td>${ro.rsiV}</td><td class="${ro.raw==='LONG'?'lc':ro.raw==='SHORT'?'sc':'nc'}">${ro.raw}</td><td style="color:${ro.ms>20?'var(--long)':ro.ms<-20?'var(--short)':'var(--neutral)'}">${ro.ms>0?'+':''}${ro.ms}</td><td class="${rc}" style="font-weight:600">${ro.fin}</td><td style="${resC}">${ro.result}</td>`;
+    body.appendChild(tr);
+  });
+}
+
+// ========== NAVIGATION ==========
+function showPage(id, el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(el)el.classList.add('active');
+  if(id==='macro')renderMacroPage();
+  if(id==='history')renderHistory();
+}
+
+function selectTicker(sym){
+  activeTicker=sym;
+  renderChips();renderMini();
+  const data=buildData(sym);
+  renderPriceChart(data);renderRSI(data);renderMACD(data);
+  updatePanel(data);updateMacroBar();
+}
+
+function setTF(tf){
+  timeframe=tf;
+  ['1M','3M','6M'].forEach(t=>{
+    const e=document.getElementById('tf'+t);
+    e.classList.toggle('active',t===tf);
+  });
+  selectTicker(activeTicker);
+}
+
+function addTicker(){
+  const v=document.getElementById('newT').value.trim().toUpperCase();
+  if(!v||TICKERS.find(t=>t.symbol===v)){document.getElementById('newT').value='';return;}
+  TICKERS.push({symbol:v,name:v,base:100+Math.random()*500,market:'Custom',sector:'Custom'});
+  document.getElementById('newT').value='';
+  refresh();selectTicker(v);
+}
+
+function refresh(){
+  renderChips();renderMini();
+  const data=buildData(activeTicker);
+  renderPriceChart(data);renderRSI(data);renderMACD(data);
+  updatePanel(data);updateMacroBar();
+  renderWhales();
+}
+
+// ========== INIT ==========
+renderWhales();
+refresh();
+</script>
+</body>
+</html>
